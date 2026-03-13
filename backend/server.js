@@ -5,11 +5,45 @@ const cors = require('cors');
 const nodemailer = require('nodemailer');
 const db = require('./db'); // pretpostavka: db.promise() iz mysql2
 const path = require('path');
+const fs = require('fs');
 
 const app = express();
 app.use(cors());
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+
+// -------------------------------------------------
+// Pomoćna konfiguracija radnog vremena (pohrana u JSON datoteku)
+// -------------------------------------------------
+const configPath = path.join(__dirname, 'config.json');
+
+function loadConfig() {
+  try {
+    const raw = fs.readFileSync(configPath, 'utf8');
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      parsed.radnoVrijeme &&
+      typeof parsed.radnoVrijeme.start === 'string' &&
+      typeof parsed.radnoVrijeme.end === 'string'
+    ) {
+      return parsed;
+    }
+  } catch (e) {
+    // ignoriraj, koristit ćemo default
+  }
+  // default: 12:00 - 19:00
+  return {
+    radnoVrijeme: {
+      start: '12:00',
+      end: '19:00'
+    }
+  };
+}
+
+function saveConfig(config) {
+  fs.writeFileSync(configPath, JSON.stringify(config, null, 2), 'utf8');
+}
 
 // -------------------------------------------------
 // 1) API: vraća SAMO potvrđene (potvrdjen) termine
@@ -36,9 +70,41 @@ app.get('/termini', async (req, res) => {
 });
 
 // -------------------------------------------------
-// Serviraj frontend (nakon API ruta)
+// 1a) API: dohvat i izmjena radnog vremena (admin)
 // -------------------------------------------------
-app.use(express.static(path.join(__dirname, '../frontend')));
+app.get('/radno-vrijeme', (req, res) => {
+  const config = loadConfig();
+  res.json(config.radnoVrijeme);
+});
+
+app.post('/radno-vrijeme', async (req, res) => {
+  let { start, end } = req.body;
+
+  if (!start || !end) {
+    return res.status(400).json({ message: 'Nedostaju podaci za radno vrijeme.' });
+  }
+
+  // jednostavna validacija formata HH:MM
+  const timeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+  if (!timeRegex.test(start) || !timeRegex.test(end)) {
+    return res.status(400).json({ message: 'Neispravan format vremena (koristi HH:MM).' });
+  }
+
+  // osiguraj da je start < end
+  if (start >= end) {
+    return res.status(400).json({ message: 'Početak mora biti prije završetka.' });
+  }
+
+  try {
+    const current = loadConfig();
+    current.radnoVrijeme = { start, end };
+    saveConfig(current);
+    res.json({ message: 'Radno vrijeme spremljeno.', radnoVrijeme: current.radnoVrijeme });
+  } catch (err) {
+    console.error('POST /radno-vrijeme error', err);
+    res.status(500).json({ message: 'Greška pri spremanju radnog vremena.' });
+  }
+});
 
 // -------------------------------------------------
 // Nodemailer (ostavi kako već imaš — pazi lozinku)
@@ -169,6 +235,17 @@ setInterval(async () => {
     console.error('Cleanup pending_termini error', err);
   }
 }, 10 * 60 * 1000);
+
+// -------------------------------------------------
+// Staticki serviraj frontend (index.html, admin.html, ...)
+// -------------------------------------------------
+const frontendPath = path.join(__dirname, '../frontend');
+app.use(express.static(frontendPath));
+
+// eksplicitni root -> index.html (za slučaj da static middleware ne uhvati)
+app.get('/', (req, res) => {
+  res.sendFile(path.join(frontendPath, 'index.html'));
+});
 
 // pokreni server
 app.listen(3000, () => {

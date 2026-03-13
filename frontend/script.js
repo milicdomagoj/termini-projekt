@@ -1,11 +1,19 @@
 // --------- POMOĆNE ---------
+let pocetnoVrijeme = "12:00";
+let zavrsnoVrijeme = "19:00";
+
 function generirajSlotove() {
   const slotovi = [];
-  let sat = 12;
-  let minuta = 0;
-  // Od 12:00 do 19:00 (start u 19:00 je dopušten, trajanje 45 min)
-  while (sat < 19 || (sat === 19 && minuta === 0)) {
-    const vrijeme = `${String(sat).padStart(2, '0')}:${String(minuta).padStart(2, '0')}`;
+
+  const [startSat, startMin] = pocetnoVrijeme.split(":").map(Number);
+  const [endSat, endMin] = zavrsnoVrijeme.split(":").map(Number);
+
+  let sat = startSat;
+  let minuta = startMin;
+
+  // generiramo slotove od start do end, trajanje 45 min
+  while (sat < endSat || (sat === endSat && minuta <= endMin)) {
+    const vrijeme = `${String(sat).padStart(2, "0")}:${String(minuta).padStart(2, "0")}`;
     slotovi.push(vrijeme);
     minuta += 45;
     if (minuta >= 60) {
@@ -16,75 +24,88 @@ function generirajSlotove() {
   return slotovi;
 }
 
-// --------- KALENDAR ---------
-async function prikaziKalendar() {
+// globalno spremamo zauzete slotove i trenutno odabran slot
+let zauzetiSlotovi = new Set();
+let trenutnoOdabranSlot = null;
+// kontrola da se zahtjev šalje samo kada je stvarno kliknut "Nastavi"
+window.pokreniSlanjeRezervacije = false;
+
+// generira i prikaže samo slotove za konkretan datum
+window.postaviTermineZaDatum = function (datum) {
   const kalendar = document.getElementById("kalendar");
   if (!kalendar) return;
 
-  const response = await fetch("http://localhost:3000/termini");
-  const termini = await response.json();
-
-  // Set svih zauzetih slotova (potvrdjen i cekanje)
-  const zauzeti = new Set(
-    termini
-      .filter(t => t.status === "potvrdjen" || t.status === "cekanje")
-      .map(t => `${t.datum} ${t.vrijeme}`)
-  );
-
   kalendar.innerHTML = "";
 
-  const danas = new Date();
-  const maxDate = new Date();
-  maxDate.setMonth(maxDate.getMonth() + 2);
+  const slotovi = generirajSlotove();
+  slotovi.forEach((vrijeme) => {
+    const key = `${datum} ${vrijeme}`;
+    const slot = document.createElement("button");
+    slot.type = "button";
+    slot.className = "slot";
+    slot.innerText = vrijeme;
 
-  let current = new Date(danas);
-  let trenutnoOdabran = null; // spremamo button
+    if (zauzetiSlotovi.has(key)) {
+      slot.disabled = true;
+      slot.classList.add("zauzet");
+    } else {
+      slot.classList.add("slobodan");
+      slot.addEventListener("click", () => {
+        if (slot.disabled) return;
+        if (trenutnoOdabranSlot) trenutnoOdabranSlot.classList.remove("odabran");
+        slot.classList.add("odabran");
+        trenutnoOdabranSlot = slot;
 
-  while (current <= maxDate) {
-    const dan = current.getDay();
-    if (dan !== 0 && dan !== 6) { // radni dani
-      const datum = current.toISOString().split("T")[0];
-      const dayDiv = document.createElement("div");
-      dayDiv.className = "dan";
-      dayDiv.innerHTML = `<h3>${datum}</h3>`;
-
-      const slotovi = generirajSlotove();
-      slotovi.forEach(vrijeme => {
-        const key = `${datum} ${vrijeme}`;
-        const slot = document.createElement("button");
-        slot.type = "button";
-        slot.className = "slot";
-        slot.innerText = vrijeme;
-
-        if (zauzeti.has(key)) {
-          slot.disabled = true;
-          slot.classList.add("zauzet");
-        } else {
-          slot.classList.add("slobodan");
-          slot.addEventListener("click", () => {
-            if (slot.disabled) return;
-            // makni prethodni odabir
-            if (trenutnoOdabran) trenutnoOdabran.classList.remove("odabran");
-            // označi ovaj
-            slot.classList.add("odabran");
-            trenutnoOdabran = slot;
-
-            // postavi hidden inpute u formi
-            const terminInput = document.getElementById("termin");
-            const vrijemeInput = document.getElementById("vrijeme");
-            if (terminInput && vrijemeInput) {
-              terminInput.value = datum;
-              vrijemeInput.value = vrijeme;
-            }
-          });
+        const terminInput = document.getElementById("termin");
+        const vrijemeInput = document.getElementById("vrijeme");
+        if (terminInput && vrijemeInput) {
+          terminInput.value = datum;
+          vrijemeInput.value = vrijeme;
         }
-
-        dayDiv.appendChild(slot);
       });
-
-      kalendar.appendChild(dayDiv);
     }
-    current.setDate(current.getDate() + 1);
+
+    kalendar.appendChild(slot);
+  });
+
+  kalendar.classList.add("active");
+};
+
+// --------- KALENDAR ---------
+async function prikaziKalendar() {
+  const loading = document.getElementById("loading");
+  if (loading) loading.style.display = "flex";
+
+  const kalendar = document.getElementById("kalendar");
+  if (!kalendar) {
+    if (loading) loading.style.display = "none";
+    return;
+  }
+
+  try {
+    const [terminiResponse, radnoResponse] = await Promise.all([
+      fetch("http://localhost:3000/termini"),
+      fetch("http://localhost:3000/radno-vrijeme")
+    ]);
+
+    const termini = await terminiResponse.json();
+    const radno = await radnoResponse.json();
+
+    // Set svih zauzetih slotova (potvrdjen i cekanje)
+    zauzetiSlotovi = new Set(
+      termini
+        .filter((t) => t.status === "potvrdjen" || t.status === "cekanje")
+        .map((t) => `${t.datum} ${t.vrijeme}`)
+    );
+
+    if (radno && radno.start && radno.end) {
+      pocetnoVrijeme = radno.start;
+      zavrsnoVrijeme = radno.end;
+    }
+  } catch (e) {
+    console.error("Greška pri učitavanju podataka za kalendar", e);
+  } finally {
+    if (loading) loading.style.display = "none";
   }
 }
 
@@ -94,6 +115,12 @@ prikaziKalendar();
 const rezervacijaForma = document.querySelector("form[action='potvrda.html']");
 if (rezervacijaForma) {
   rezervacijaForma.addEventListener("submit", async function (e) {
+    // ako submit nije došao preko gumba "Nastavi", ne radimo ništa
+    if (!window.pokreniSlanjeRezervacije) {
+      e.preventDefault();
+      return;
+    }
+
     e.preventDefault();
 
     const submitBtn = rezervacijaForma.querySelector('button[type="submit"]');
@@ -145,6 +172,9 @@ if (rezervacijaForma) {
         submitBtn.disabled = false;
         submitBtn.textContent = "Pošalji zahtjev";
       }
+    } finally {
+      // nakon pokušaja slanja, uvijek resetiramo zastavicu
+      window.pokreniSlanjeRezervacije = false;
     }
   });
 }

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin - radno vrijeme i termini</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wrapper">
+
+  <div class="title">
+    <div class="logo">✂</div>
+    <h1>Admin panel</h1>
+    <p>Radno vrijeme i zakazani termini</p>
+  </div>
+
+  <div class="card">
+
+    <h2>Radno vrijeme</h2>
+    <p>Postavite od koliko do koliko sati salon radi (trajanje šišanja ostaje 45 minuta).</p>
+
+    <form id="radno-vrijeme-form">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:15px;">
+        <div style="flex:1;">
+          <label for="startTime">Početak</label>
+          <input type="time" id="startTime" required>
+        </div>
+        <div style="flex:1;">
+          <label for="endTime">Završetak</label>
+          <input type="time" id="endTime" required>
+        </div>
+      </div>
+      <button type="submit" class="primary" id="saveWorkingHours">Spremi radno vrijeme</button>
+      <div id="workingHoursMessage" style="margin-top:10px;font-size:13px;"></div>
+    </form>
+
+    <hr style="margin:25px 0;">
+
+    <h2>Zakazani termini</h2>
+    <p>Pregled svih potvrđenih budućih termina.</p>
+
+    <div id="termini-list" style="max-height:320px;overflow:auto;">
+      <!-- ovdje ide tablica termina -->
+    </div>
+
+  </div>
+
+</div>
+
+<script src="admin.js"></script>
+</body>
+</html>
+

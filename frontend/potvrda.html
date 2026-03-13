@@ -1,19 +1,49 @@
 <!DOCTYPE html>
 <html lang="hr">
 <head>
-  <meta charset="UTF-8">
-  <title>Potvrda termina</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<title>Potvrda termina</title>
+<link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <h1>Potvrda termina</h1>
 
-  <form action="#" method="POST">
-    <label for="kod">Unesite kod koji ste primili e-mailom:</label>
-    <input type="text" id="kod" name="kod" required>
-    <button type="submit">Potvrdi</button>
-  </form>
+<div class="page">
 
-  <script src="script.js"></script>
+<div class="header">
+<div class="logo">✂️</div>
+<h1>Rezervacija termina</h1>
+<p>Odaberite termin šišanja u par koraka</p>
+
+<div class="steps">
+<div class="step done">✓</div>
+<div class="line"></div>
+<div class="step done">✓</div>
+<div class="line"></div>
+<div class="step active">3</div>
+</div>
+</div>
+
+<div class="card">
+
+<h2>Potvrda termina</h2>
+
+<form action="#" method="POST">
+
+<label>Unesite kod koji ste primili e-mailom</label>
+<input type="text" id="kod" name="kod" required>
+
+<button class="primary-btn">
+Potvrdi
+</button>
+
+</form>
+
+</div>
+
+</div>
+
+<script src="script.js"></script>
+
 </body>
 </html>
