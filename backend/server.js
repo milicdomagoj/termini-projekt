@@ -107,13 +107,13 @@ app.post('/radno-vrijeme', async (req, res) => {
 });
 
 // -------------------------------------------------
-// Nodemailer (ostavi kako već imaš — pazi lozinku)
+// Nodemailer — podaci za prijavu čitaju se iz .env datoteke
 // -------------------------------------------------
 const transporter = nodemailer.createTransport({
   service: 'gmail',
   auth: {
-    user: 'izgradipc@gmail.com',
-    pass: 'ehdyhpfpmicnhuhb'
+    user: process.env.GMAIL_USER,
+    pass: process.env.GMAIL_APP_PASSWORD
   }
 });
 
@@ -149,7 +149,7 @@ app.post('/rezervacija', async (req, res) => {
 
     // pošalji mail s kodom
     await transporter.sendMail({
-      from: '"Frizerski salon" <izgradipc@gmail.com>',
+      from: `"Frizerski salon" <${process.env.GMAIL_USER}>`,
       to: email,
       subject: 'Potvrda termina šišanja',
       text: `Tvoj kod za potvrdu termina (${datum} u ${vrijeme}) je: ${kod}\nKod vrijedi 15 minuta.`

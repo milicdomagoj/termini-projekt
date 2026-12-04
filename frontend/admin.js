@@ -1,5 +1,16 @@
 // Dohvat radnog vremena i termina za admin panel
 
+// Escapira HTML znakove kako podaci koje je unio korisnik (ime, email)
+// ne bi bili izvršeni kao HTML/JavaScript u admin panelu (zaštita od XSS-a).
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function loadWorkingHours() {
   try {
     const res = await fetch('http://localhost:3000/radno-vrijeme');
@@ -73,7 +84,7 @@ async function loadTermini() {
 
     let html = '';
     Object.keys(byDate).forEach(datum => {
-      html += `<h3 style="margin-top:15px;">${datum}</h3>`;
+      html += `<h3 style="margin-top:15px;">${escapeHtml(datum)}</h3>`;
       html += `<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;">
         <thead>
           <tr>
@@ -86,9 +97,9 @@ async function loadTermini() {
 
       byDate[datum].forEach(t => {
         html += `<tr>
-          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${t.vrijeme}</td>
-          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${t.ime}</td>
-          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${t.email}</td>
+          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${escapeHtml(t.vrijeme)}</td>
+          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${escapeHtml(t.ime)}</td>
+          <td style="padding:6px;border-bottom:1px solid #f3f3f3;">${escapeHtml(t.email)}</td>
         </tr>`;
       });
 
